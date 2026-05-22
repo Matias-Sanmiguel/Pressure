@@ -31,6 +31,7 @@ Automatically detects the best available hardware encoder (NVENC on NVIDIA, Vide
 
 - **Rust 1.75+** — [rustup.rs](https://rustup.rs)
 - **ffmpeg** in PATH or alongside the binary
+  - The installer can download it and embed it next to the binary if missing
   - Linux: `sudo apt install ffmpeg` / `sudo pacman -S ffmpeg`
   - macOS: `brew install ffmpeg`
   - Windows: `winget install ffmpeg` or drop `ffmpeg.exe` + `ffprobe.exe` next to `pressure.exe`
@@ -50,6 +51,7 @@ bash install.sh
 
 Compiles a release binary, installs to `~/.local/bin/` (Linux) or `/Applications/PRESSURE.app` (macOS), and registers a `.desktop` entry so it appears in your app launcher.
 
+To update: `bash install.sh --update`  
 To uninstall: `bash install.sh --uninstall`
 
 ### Windows
@@ -61,6 +63,7 @@ install.bat
 ```
 
 Compiles, installs to `%LOCALAPPDATA%\Programs\pressure\`, creates a desktop shortcut and Start Menu entry.
+To update: `install.bat --update`
 
 ### From source (any platform)
 

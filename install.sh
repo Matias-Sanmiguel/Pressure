@@ -3,15 +3,81 @@ set -e
 
 # PRESSURE — installer for Linux and macOS
 # Run with:  bash install.sh
+# Update:    bash install.sh --update
 # Uninstall: bash install.sh --uninstall
 
 BINARY_NAME="pressure"
 APP_NAME="PRESSURE"
+EMBED_FFMPEG=0
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 ok()   { echo -e "${GREEN}[OK]${NC} $1"; }
 info() { echo -e "${YELLOW}[..] $1${NC}"; }
 err()  { echo -e "${RED}[!!] $1${NC}"; exit 1; }
+
+require_cmd() {
+    command -v "$1" &>/dev/null || err "Falta '$1'. Instalalo y volvé a intentar."
+}
+
+download_ffmpeg_linux() {
+    local dest_dir="$1"
+    local arch
+    arch="$(uname -m)"
+    if [ "$arch" != "x86_64" ]; then
+        err "Arquitectura $arch no soportada para descarga automática de ffmpeg."
+    fi
+    require_cmd curl
+    require_cmd tar
+
+    local url="https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+    local tmp
+    tmp="$(mktemp -d)"
+
+    info "Descargando ffmpeg (Linux)..."
+    curl -L "$url" -o "$tmp/ffmpeg.tar.xz"
+    tar -xf "$tmp/ffmpeg.tar.xz" -C "$tmp"
+
+    local ffmpeg_bin
+    local ffprobe_bin
+    ffmpeg_bin="$(find "$tmp" -type f -name ffmpeg -perm -u+x | head -n 1)"
+    ffprobe_bin="$(find "$tmp" -type f -name ffprobe -perm -u+x | head -n 1)"
+
+    [ -n "$ffmpeg_bin" ] && [ -n "$ffprobe_bin" ] || err "No se encontraron binarios ffmpeg/ffprobe en el paquete."
+
+    cp "$ffmpeg_bin" "$dest_dir/ffmpeg"
+    cp "$ffprobe_bin" "$dest_dir/ffprobe"
+    chmod +x "$dest_dir/ffmpeg" "$dest_dir/ffprobe"
+    rm -rf "$tmp"
+    ok "FFmpeg embebido en $dest_dir"
+}
+
+download_ffmpeg_macos() {
+    local dest_dir="$1"
+    require_cmd curl
+    require_cmd unzip
+
+    local tmp
+    tmp="$(mktemp -d)"
+
+    info "Descargando ffmpeg (macOS)..."
+    curl -L "https://evermeet.cx/ffmpeg/get/zip" -o "$tmp/ffmpeg.zip"
+    curl -L "https://evermeet.cx/ffmpeg/get/ffprobe/zip" -o "$tmp/ffprobe.zip"
+    unzip -qo "$tmp/ffmpeg.zip" -d "$tmp/ffmpeg"
+    unzip -qo "$tmp/ffprobe.zip" -d "$tmp/ffprobe"
+
+    local ffmpeg_bin
+    local ffprobe_bin
+    ffmpeg_bin="$(find "$tmp/ffmpeg" -type f -name ffmpeg -perm -u+x | head -n 1)"
+    ffprobe_bin="$(find "$tmp/ffprobe" -type f -name ffprobe -perm -u+x | head -n 1)"
+
+    [ -n "$ffmpeg_bin" ] && [ -n "$ffprobe_bin" ] || err "No se encontraron binarios ffmpeg/ffprobe en el paquete."
+
+    cp "$ffmpeg_bin" "$dest_dir/ffmpeg"
+    cp "$ffprobe_bin" "$dest_dir/ffprobe"
+    chmod +x "$dest_dir/ffmpeg" "$dest_dir/ffprobe"
+    rm -rf "$tmp"
+    ok "FFmpeg embebido en $dest_dir"
+}
 
 detect_os() {
     case "$(uname -s)" in
@@ -25,9 +91,9 @@ check_deps() {
     if ! command -v cargo &>/dev/null; then
         err "Rust no está instalado. Instalalo desde https://rustup.rs y volvé a correr este script."
     fi
-    if ! command -v ffmpeg &>/dev/null; then
+    if ! command -v ffmpeg &>/dev/null || ! command -v ffprobe &>/dev/null; then
         echo ""
-        echo -e "${YELLOW}Advertencia: ffmpeg no encontrado en PATH.${NC}"
+        echo -e "${YELLOW}Advertencia: ffmpeg/ffprobe no encontrados en PATH.${NC}"
         if [ "$OS" = "linux" ]; then
             echo "  Ubuntu/Debian:  sudo apt install ffmpeg"
             echo "  Arch:           sudo pacman -S ffmpeg"
@@ -36,8 +102,13 @@ check_deps() {
             echo "  Homebrew:  brew install ffmpeg"
         fi
         echo ""
-        read -rp "¿Continuar de todas formas? [s/N] " resp
-        [[ "$resp" =~ ^[sS]$ ]] || exit 0
+        read -rp "¿Querés descargar ffmpeg y dejarlo embebido junto al binario? [s/N] " resp
+        if [[ "$resp" =~ ^[sS]$ ]]; then
+            EMBED_FFMPEG=1
+        else
+            read -rp "¿Continuar de todas formas? [s/N] " resp2
+            [[ "$resp2" =~ ^[sS]$ ]] || exit 0
+        fi
     fi
 }
 
@@ -58,6 +129,10 @@ install_linux() {
     cp "target/release/$BINARY_NAME" "$LOCAL_BIN/$BINARY_NAME"
     chmod +x "$LOCAL_BIN/$BINARY_NAME"
     ok "Binario instalado en $LOCAL_BIN/$BINARY_NAME"
+
+    if [ "$EMBED_FFMPEG" = "1" ]; then
+        download_ffmpeg_linux "$LOCAL_BIN"
+    fi
 
     cat > "$DESKTOP_DIR/pressure.desktop" <<EOF
 [Desktop Entry]
@@ -89,7 +164,7 @@ EOF
     echo ""
     echo -e "${GREEN}✓ PRESSURE instalado.${NC}"
     echo "  Iniciá desde el menú de aplicaciones o con:  pressure"
-    echo "  Para actualizarlo: bash install.sh"
+    echo "  Para actualizarlo: bash install.sh --update"
 }
 
 install_macos() {
@@ -104,6 +179,10 @@ install_macos() {
 
     cp "target/release/$BINARY_NAME" "$MACOS_DIR/$BINARY_NAME"
     chmod +x "$MACOS_DIR/$BINARY_NAME"
+
+    if [ "$EMBED_FFMPEG" = "1" ]; then
+        download_ffmpeg_macos "$MACOS_DIR"
+    fi
 
     cat > "$CONTENTS/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -161,7 +240,7 @@ EOF
     echo ""
     echo -e "${GREEN}✓ PRESSURE instalado en /Applications.${NC}"
     echo "  Abrilo desde Finder o con:  open /Applications/PRESSURE.app"
-    echo "  Para actualizarlo: bash install.sh"
+    echo "  Para actualizarlo: bash install.sh --update"
 }
 
 uninstall_linux() {
@@ -178,9 +257,16 @@ uninstall_macos() {
 
 # ── main ──────────────────────────────────────────────────────────────────────
 
+MODE="install"
+if [[ "${1:-}" == "--uninstall" ]]; then
+    MODE="uninstall"
+elif [[ "${1:-}" == "--update" ]]; then
+    MODE="update"
+fi
+
 OS=$(detect_os)
 
-if [[ "${1:-}" == "--uninstall" ]]; then
+if [[ "$MODE" == "uninstall" ]]; then
     [ "$OS" = "linux" ] && uninstall_linux
     [ "$OS" = "macos" ] && uninstall_macos
     exit 0
@@ -194,6 +280,10 @@ echo "  ██╔═══╝ ██╔══██╗██╔══╝  ╚═
 echo "  ██║     ██║  ██║███████╗███████║███████║╚██████╔╝██║  ██║███████╗ "
 echo "  ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚══════╝"
 echo ""
+
+if [[ "$MODE" == "update" ]]; then
+    info "Actualizando PRESSURE..."
+fi
 
 check_deps
 build
