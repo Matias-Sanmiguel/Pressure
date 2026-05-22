@@ -8,14 +8,6 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub fn label(&self) -> &'static str {
-        match self {
-            Preset::High => "Alta",
-            Preset::Balanced => "Balanceado",
-            Preset::MaxSavings => "Máx. ahorro",
-        }
-    }
-
     pub fn description(&self) -> &'static str {
         match self {
             Preset::High => "CQ 21 / CRF 19 · ~40% original",
@@ -56,20 +48,6 @@ pub enum ItemState {
     Done { size_before: u64, size_after: u64, elapsed_secs: f64 },
     Failed(String),
     Cancelled,
-}
-
-impl ItemState {
-    pub fn label(&self) -> &'static str {
-        match self {
-            ItemState::Pending => "pendiente",
-            ItemState::Probing => "analizando...",
-            ItemState::Ready => "listo",
-            ItemState::Processing { .. } => "comprimiendo",
-            ItemState::Done { .. } => "listo",
-            ItemState::Failed(_) => "error",
-            ItemState::Cancelled => "cancelado",
-        }
-    }
 }
 
 #[derive(Debug, Clone)]

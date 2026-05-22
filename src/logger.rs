@@ -4,9 +4,7 @@ use egui::Color32;
 pub enum LogLevel {
     Info,
     Ok,
-    Warn,
     Error,
-    Ffmpeg,
     Hw,
 }
 
@@ -15,9 +13,7 @@ impl LogLevel {
         match self {
             LogLevel::Info   => Color32::from_rgb(160, 160, 175),
             LogLevel::Ok     => Color32::from_rgb(80,  200, 100),
-            LogLevel::Warn   => Color32::from_rgb(255, 180,  40),
             LogLevel::Error  => Color32::from_rgb(220,  60,  60),
-            LogLevel::Ffmpeg => Color32::from_rgb(100, 160, 255),
             LogLevel::Hw     => Color32::from_rgb(80,  220, 220),
         }
     }
@@ -26,9 +22,7 @@ impl LogLevel {
         match self {
             LogLevel::Info   => "INFO",
             LogLevel::Ok     => "OK  ",
-            LogLevel::Warn   => "WARN",
             LogLevel::Error  => "ERR ",
-            LogLevel::Ffmpeg => "FFMP",
             LogLevel::Hw     => "HW  ",
         }
     }

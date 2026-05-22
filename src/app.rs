@@ -63,7 +63,6 @@ pub enum AppMessage {
     EncodeFail { id: usize, error: String },
     EncodeCancelled { id: usize },
     TelemetryUpdate(TelemetrySnapshot),
-    Log(LogLine),
 }
 
 // ── app ──────────────────────────────────────────────────────────────────────
@@ -252,7 +251,6 @@ impl PressureApp {
                     self.finish_encoding();
                 }
                 AppMessage::TelemetryUpdate(snap) => { self.telemetry = snap; }
-                AppMessage::Log(line) => { self.push_log(line); }
             }
         }
     }
@@ -543,6 +541,19 @@ impl PressureApp {
                         ItemState::Done { .. } => (1.0, "100%".into()),
                         _ => (0.0, "0%".into()),
                     };
+                    let progress_tooltip = match &item.state {
+                        ItemState::Processing { speed, eta_secs, .. } => Some(format!(
+                            "Velocidad {:.2}x · ETA {}",
+                            speed,
+                            fmt_duration(*eta_secs as f64)
+                        )),
+                        ItemState::Done { elapsed_secs, .. } => Some(format!(
+                            "Tiempo {}",
+                            fmt_duration(*elapsed_secs)
+                        )),
+                        ItemState::Failed(err) => Some(format!("Error: {}", err)),
+                        _ => None,
+                    };
 
                     egui::Frame::none()
                         .fill(SURFACE)
@@ -552,7 +563,16 @@ impl PressureApp {
                         .show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new(name_display).size(14.0).color(TEXT));
+                                let name_label = ui.label(RichText::new(name_display).size(14.0).color(TEXT));
+                                if let Some(info) = &item.info {
+                                    name_label.on_hover_text(format!(
+                                        "{} · {}x{} · {:.2} fps",
+                                        info.codec.to_uppercase(),
+                                        info.width,
+                                        info.height,
+                                        info.fps
+                                    ));
+                                }
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     if !self.encoding {
                                         let remove = egui::Button::new(RichText::new("✕").size(12.0).color(MUTED))
@@ -582,12 +602,15 @@ impl PressureApp {
                             ui.add_space(6.0);
                             ui.horizontal(|ui| {
                                 let bar_width = (ui.available_width() - 40.0).max(60.0);
-                                let (rect, _) = ui.allocate_exact_size(Vec2::new(bar_width, 4.0), Sense::hover());
+                                let (rect, response) = ui.allocate_exact_size(Vec2::new(bar_width, 4.0), Sense::hover());
                                 ui.painter().rect_filled(rect, 2.0, BORDER);
                                 let fill = rect.width() * progress.clamp(0.0, 1.0);
                                 if fill > 0.0 {
                                     let fill_rect = egui::Rect::from_min_size(rect.min, Vec2::new(fill, rect.height()));
                                     ui.painter().rect_filled(fill_rect, 2.0, ACCENT);
+                                }
+                                if let Some(text) = &progress_tooltip {
+                                    response.on_hover_text(text);
                                 }
                                 ui.add_space(6.0);
                                 ui.label(RichText::new(pct_text).size(12.0).color(MUTED));

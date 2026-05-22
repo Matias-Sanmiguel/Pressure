@@ -7,18 +7,6 @@ pub struct TelemetrySnapshot {
     pub ram_total_gb: f64,
 }
 
-pub fn sample() -> TelemetrySnapshot {
-    let mut sys = System::new();
-    sys.refresh_cpu_usage();
-    sys.refresh_memory();
-
-    TelemetrySnapshot {
-        cpu_pct: sys.global_cpu_usage(),
-        ram_used_gb: sys.used_memory() as f64 / 1_073_741_824.0,
-        ram_total_gb: sys.total_memory() as f64 / 1_073_741_824.0,
-    }
-}
-
 pub fn start_loop(
     tx: std::sync::mpsc::Sender<crate::app::AppMessage>,
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
